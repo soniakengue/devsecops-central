@@ -1,0 +1,81 @@
+name: CD - Production Deployment
+
+on:
+  workflow_call: ## Permette l'invocazione da repository o workflow esterni
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  deploy-to-production:
+    name: "Push Image, Release & SSH Deploy"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Login al Registry GitHub (GHCR) ## Permette a GitHub Actions di autenticarsi in modo sicuro su GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io ## Usando il token temporaneo della pipeline
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push Immagine Docker Ufficiale
+        run: | ## Associa un tag numerico univoco basato sul numero di esecuzione della pipeline + tag latest
+          IMAGE_TAG=ghcr.io/${{ github.repository }}:v1.0.${{ github.run_number }}
+          docker build -t $IMAGE_TAG -t ghcr.io/${{ github.repository }}:latest .
+          docker push $IMAGE_TAG
+          docker push ghcr.io/${{ github.repository }}:latest
+
+      - name: Creazione GitHub Release (Release Notes Native) ## Crea automaticamente una release ufficiale nella sezione "Releases"
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy SSH sul Server di Produzione
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            echo "Connessione al server di produzione..."
+            cd /var/www/my-app
+            docker compose pull
+            docker compose up -d --force-recreate
+            echo "Deploy completato con successo!"
+
+  notify-status:
+    name: "Notification Dispatcher"
+    needs: deploy-to-production
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Notifica Slack - Successo Deploy
+        if: ${{ success() }}
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "🚀 *Deploy Success*: L'applicazione è stata analizzata, validata ed eseguita in produzione con successo!"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notifica Slack - Fallimento Deploy
+        if: ${{ failure() }}
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "❌ *Deploy Failure*: Si è verificato un errore durante la fase di CD su produzione."
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

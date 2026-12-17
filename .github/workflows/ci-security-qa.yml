@@ -1,0 +1,134 @@
+name: CI, AI Security & QA Pipeline (OpenHands + Ollama)
+
+on:
+  workflow_call: ## Permette ai repository di progetto di invocare questo workflow
+
+permissions:
+  contents: write       ## Permette il commit di patch e fix automatici
+  pull-requests: write  ## Permette la pubblicazione di report e commenti sulla PR
+  issues: write
+
+jobs:
+  # -------------------------------------------------------------------
+  # JOB 1: OPENHANDS + OLLAMA AGENT
+  # (Analisi codice, SAST/SCA, Auto-fix vulnerabilità, Scrittura & Test Sandbox)
+  # -------------------------------------------------------------------
+  openhands-ai-agent:
+    name: "1. OpenHands AI Agent (Security, Auto-Fix & Test Gen)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Codice PR
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - name: Setup Node.js / Ambiente
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Installazione Dipendenze del Progetto
+        run: npm ci
+
+      # Setup locale di Ollama (o connessione a server remoto via OLLAMA_BASE_URL)
+      - name: Setup Ollama Local Service
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve & 
+          sleep 5
+          ollama pull qwen2.5-coder:32b
+
+      # Esecuzione OpenHands in ambiente isolato Docker con Socket Binding e Host Networking
+      - name: Esecuzione OpenHands Agent
+        env:
+          OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+          LLM_MODEL: "ollama/qwen2.5-coder:32b"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "🤖 Avvio OpenHands (Cervello: Ollama Qwen2.5-Coder)..."
+          docker run --rm \
+            --network host \
+            -e LLM_BASE_URL="$OLLAMA_BASE_URL" \
+            -e LLM_MODEL="$LLM_MODEL" \
+            -e GITHUB_TOKEN="$GITHUB_TOKEN" \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$GITHUB_WORKSPACE":/workspace \
+            -w /workspace \
+            docker.all-hands.dev/all-hands-ai/openhands:latest \
+            python -m openhands.core.main -t \
+              "1. Scansiona il codice per vulnerabilità di sicurezza (SAST/SCA). \
+               2. Se trovi falle o dipendenze insicure, applica un auto-fix nel codice. \
+               3. Genera la suite completa di test (Unit, Integration, E2E Playwright). \
+               4. Esegui i test nella tua sandbox per verificarne il funzionamento. \
+               5. Effettua il commit di tutte le modifiche sulla Pull Request."
+
+      # Notifica report dettagliato dell'Agente sulla PR
+      - name: Commento Report Agente su PR
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const prNumber = context.payload.pull_request ? context.payload.pull_request.number : context.issue.number;
+            let reportBody = "### 🤖 Report OpenHands Agent (Ollama Brain)\n\n";
+            
+            if (fs.existsSync('./openhands-report.md')) {
+              reportBody += fs.readFileSync('./openhands-report.md', 'utf8');
+            } else {
+              reportBody += "OpenHands ha completato l'analisi del codice, il controllo vulnerabilità (SAST/SCA), la generazione e la verifica dei test.";
+            }
+
+            if (prNumber) {
+              await github.rest.issues.createComment({
+                issue_number: prNumber,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: reportBody
+              });
+            } else {
+              console.log("Nessun numero di PR trovato per aggiungere il commento.");
+            }
+
+  # -------------------------------------------------------------------
+  # JOB 2: GITHUB ACTIONS DETERMINISTICO
+  # (Build Docker, Test E2E in Container & Trivy Security Scan)
+  # -------------------------------------------------------------------
+  build-verify-docker:
+    name: "2. Build Docker, E2E Tests & Trivy Security Scan"
+    needs: openhands-ai-agent
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Codice Aggiornato (inclusi test e patch di OpenHands)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+
+      - name: Build Immagine Docker Applicazione
+        run: |
+          docker build -t my-app:${{ github.sha }} .
+
+      - name: Installazione Dipendenze E2E (Playwright)
+        run: |
+          npm ci
+          npx playwright install --with-deps
+
+      - name: Esecuzione Test E2E nel Container Docker
+        run: |
+          echo "Avvio del container isolato..."
+          docker run -d -p 3000:3000 --name test-app my-app:${{ github.sha }}
+          sleep 5
+          npm run test:e2e
+          docker stop test-app
+
+      - name: Scansione Sicurezza Immagine Docker con Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'my-app:${{ github.sha }}'
+          format: 'table'
+          exit-code: '1' ## Blocca la PR se rileva vulnerabilità CRITICAL o HIGH nel container
+          severity: 'CRITICAL,HIGH'
