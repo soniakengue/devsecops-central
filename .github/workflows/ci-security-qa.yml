@@ -49,7 +49,7 @@ jobs:
           LLM_MODEL: "ollama/${{ inputs.llm_model }}"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          Write-Host "🤖 Avvio OpenHands su Windows (Ollama: ${{ inputs.llm_model }})..."
+          Write-Host "🤖 Avvio OpenHands CLI in modalità automatica su Windows..."
           docker run --rm `
             -e LLM_BASE_URL="$env:OLLAMA_BASE_URL" `
             -e LLM_MODEL="$env:LLM_MODEL" `
@@ -57,7 +57,8 @@ jobs:
             -v /var/run/docker.sock:/var/run/docker.sock `
             -v "${env:GITHUB_WORKSPACE}:/workspace" `
             -w /workspace `
-            docker.openhands.dev/openhands/openhands:1.8
+            python:3.12-slim bash -c `
+            "pip install --quiet openhands-ai && openhands --headless --override-with-envs --exit-without-confirmation -t '1. Scansiona il codice per vulnerabilità di sicurezza SAST/SCA. 2. Se trovi falle, applica un auto-fix. 3. Genera la suite di test ed esegui il commit.'"
 
       - name: Commento Report Agente su PR
         if: always()
