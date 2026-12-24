@@ -43,27 +43,22 @@ jobs:
         run: npm ci
 
       - name: Esecuzione OpenHands Agent
-        shell: bash
+        shell: pwsh
         env:
           OLLAMA_BASE_URL: ${{ inputs.ollama_base_url }}
           LLM_MODEL: "ollama/${{ inputs.llm_model }}"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "🤖 Avvio OpenHands su Windows (Ollama: ${{ inputs.llm_model }})..."
-          docker run --rm \
-            -e LLM_BASE_URL="$OLLAMA_BASE_URL" \
-            -e LLM_MODEL="$LLM_MODEL" \
-            -e GITHUB_TOKEN="$GITHUB_TOKEN" \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "${GITHUB_WORKSPACE}:/workspace" \
-            -w /workspace \
-            docker.all-hands.dev/all-hands-ai/openhands:latest \
-            python -m openhands.core.main -t \
-            "1. Scansiona il codice per vulnerabilità di sicurezza (SAST/SCA). \
-             2. Se trovi falle o dipendenze insicure, applica un auto-fix nel codice. \
-             3. Genera la suite completa di test (Unit, Integration, E2E Playwright). \
-             4. Esegui i test nella tua sandbox per verificarne il funzionamento. \
-             5. Effettua il commit di tutte le modifiche sulla Pull Request."
+          Write-Host "🤖 Avvio OpenHands su Windows (Ollama: ${{ inputs.llm_model }})..."
+          docker run --rm `
+            -e LLM_BASE_URL="$env:OLLAMA_BASE_URL" `
+            -e LLM_MODEL="$env:LLM_MODEL" `
+            -e GITHUB_TOKEN="$env:GITHUB_TOKEN" `
+            -v /var/run/docker.sock:/var/run/docker.sock `
+            -v "${env:GITHUB_WORKSPACE}:/workspace" `
+            -w /workspace `
+            docker.all-hands.dev/all-hands-ai/openhands:latest `
+            python -m openhands.core.main -t "1. Scansiona il codice per vulnerabilità di sicurezza (SAST/SCA). 2. Se trovi falle o dipendenze insicure, applica un auto-fix nel codice. 3. Genera la suite completa di test (Unit, Integration, E2E Playwright). 4. Esegui i test nella tua sandbox per verificarne il funzionamento. 5. Effettua il commit di tutte le modifiche sulla Pull Request."
 
       - name: Commento Report Agente su PR
         if: always()
