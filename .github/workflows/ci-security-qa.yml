@@ -36,27 +36,26 @@ jobs:
       - name: Setup Node.js / Ambiente
         uses: actions/setup-node@v4
         with:
-          node-version: '20' 
+          node-version: '20'
           cache: 'npm'
 
       - name: Installazione Dipendenze del Progetto
         run: npm ci
 
       - name: Esecuzione OpenHands Agent
+        shell: bash
         env:
-          # Se usi Windows/Mac con Docker Desktop usa host.docker.internal, altrimenti 127.0.0.1 per Linux
           OLLAMA_BASE_URL: ${{ inputs.ollama_base_url }}
           LLM_MODEL: "ollama/${{ inputs.llm_model }}"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "🤖 Avvio OpenHands sul PC locale (Ollama: ${{ inputs.llm_model }})..."
+          echo "🤖 Avvio OpenHands su Windows (Ollama: ${{ inputs.llm_model }})..."
           docker run --rm \
-            --network host \
             -e LLM_BASE_URL="$OLLAMA_BASE_URL" \
             -e LLM_MODEL="$LLM_MODEL" \
             -e GITHUB_TOKEN="$GITHUB_TOKEN" \
             -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$GITHUB_WORKSPACE":/workspace \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
             -w /workspace \
             docker.all-hands.dev/all-hands-ai/openhands:latest \
             python -m openhands.core.main -t \
