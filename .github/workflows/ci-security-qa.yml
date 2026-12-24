@@ -50,7 +50,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           Write-Host "🤖 Avvio OpenHands CLI in modalità automatica su Windows..."
-          $cmd = "pip install --quiet openhands-ai && export PATH=`$PATH:/root/.local/bin && openhands --headless --override-with-envs --exit-without-confirmation -t '1. Scansiona il codice per vulnerabilità di sicurezza SAST/SCA. 2. Se trovi falle, applica un auto-fix. 3. Genera la suite di test ed esegui il commit.'"
+          $cmd = "pip install --quiet openhands-ai && /root/.local/bin/openhands --headless --override-with-envs --exit-without-confirmation -t '1. Scansiona il codice per vulnerabilità di sicurezza SAST/SCA. 2. Se trovi falle, applica un auto-fix. 3. Genera la suite di test ed esegui il commit.'"
           docker run --rm `
             -e LLM_BASE_URL="$env:OLLAMA_BASE_URL" `
             -e LLM_MODEL="$env:LLM_MODEL" `
