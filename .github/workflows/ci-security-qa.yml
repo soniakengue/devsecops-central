@@ -57,8 +57,7 @@ jobs:
             -v /var/run/docker.sock:/var/run/docker.sock `
             -v "${env:GITHUB_WORKSPACE}:/workspace" `
             -w /workspace `
-            docker.openhands.dev/openhands/openhands:1.8 `
-            python -m openhands.core.main -t "1. Scansiona il codice per vulnerabilità di sicurezza (SAST/SCA). 2. Se trovi falle o dipendenze insicure, applica un auto-fix nel codice. 3. Genera la suite completa di test (Unit, Integration, E2E Playwright). 4. Esegui i test nella tua sandbox per verificarne il funzionamento. 5. Effettua il commit di tutte le modifiche sulla Pull Request."
+            docker.openhands.dev/openhands/openhands:1.8
 
       - name: Commento Report Agente su PR
         if: always()
