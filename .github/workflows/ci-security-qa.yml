@@ -43,7 +43,7 @@ jobs:
         run: npm ci
 
       - name: Esecuzione OpenHands Agent
-        shell: pwsh
+        shell: powershell
         env:
           OLLAMA_BASE_URL: ${{ inputs.ollama_base_url }}
           LLM_MODEL: "ollama/${{ inputs.llm_model }}"
