@@ -36,7 +36,7 @@ jobs:
       - name: Setup Node.js / Ambiente
         uses: actions/setup-node@v4
         with:
-          node-version: '24' # <--- MODIFICATO AL 24 PERCHE IL 20 OBSOLETTO
+          node-version: '20' 
           cache: 'npm'
 
       - name: Installazione Dipendenze del Progetto
